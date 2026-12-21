@@ -9,13 +9,14 @@
 - **请求体要求**：`POST`、`PATCH` 请求必须携带 `Content-Type: application/json`（允许带 `; charset=utf-8` 参数）；请求体最大 `64 KB`（`65536` 字节）；顶层必须是 JSON 对象（`{...}`），不得为数组、字符串、数值或 `null`。
 - **时间格式**：ISO 8601 UTC 字符串，由服务端通过 `new Date().toISOString()` 生成（例如 `"2026-12-20T15:30:00.000Z"`）。
 - **未知字段**：`POST`、`PATCH` 请求体仅处理本文档明确列出的可写字段（`title`、`stage`、`progress`、`notes`），其余未知或只读字段（如 `id`、`created_at`、`updated_at`）予以忽略。
+- **阶段筛选规则**：`GET /api/v1/projects` 可使用 `stage` 查询参数筛选单个阶段。省略 `stage` 或指定 `stage=all` 表示全部阶段；其他值必须与五阶段枚举完全一致（区分大小写）。非法值返回 `400 INVALID_PARAM`。筛选先于固定排序及分页执行；`total` 是筛选后的总数，响应结构保持 `items`、`total`、`page`、`page_size`。
 - **分页规则**：列表接口使用查询参数 `?page=1&page_size=100`：
   - `page`：可选，正整数（匹配 `/^[1-9]\d*$/`），默认 `1`。
   - `page_size`：可选，正整数（匹配 `/^[1-9]\d*$/`），范围 `1–200`，默认 `100`（保证常规看板单次请求即可完整加载五列项目）。
   - 响应固定包含 `items`、`total`、`page`、`page_size`。
   - 当 `page` 超过总页数时，不报错，返回 `200` 且 `items: []`（`total` 仍为真实总数）。
   - `page` 或 `page_size` 非法（如 `0`、负数、小数、非数字、超上限 `200`）返回 `400 INVALID_PARAM`。
-- **排序规则**：列表接口固定按以下优先级排序（暂不支持自定义排序参数）：
+- **排序规则**：列表接口在阶段筛选后，固定按以下优先级排序（暂不支持自定义排序参数）：
   1. `updated_at` 降序（最新创建或修改的项目排在最前）
   2. `created_at` 降序
   3. `id` 字典序升序
@@ -123,9 +124,11 @@
 
 - **用途**：按固定排序规则分页获取项目列表，供五列看板初始化和刷新使用。
 - **查询参数**：
+  - `stage`：`string`，可选；省略或设为 `all`（区分大小写）时返回全部阶段；否则必须为 `idea`、`script`、`production`、`review`、`ready_to_publish` 之一，按该阶段筛选。
   - `page`：`integer` 字符串，可选，默认 `1`，须 `>= 1`
   - `page_size`：`integer` 字符串，可选，默认 `100`，须在 `1–200` 之间
-- **请求示例**：`GET /api/v1/projects?page=1&page_size=100`
+- **处理顺序**：先按 `stage` 筛选，再按通用约定固定排序，最后分页；`total` 是筛选后的项目总数。成功响应字段及类型不变。
+- **请求示例**：`GET /api/v1/projects?stage=script&page=1&page_size=100`（全部阶段可省略 `stage` 或使用 `stage=all`）
 - **成功响应 `200 OK`（有数据）**：
   ```json
   {
@@ -155,7 +158,7 @@
   }
   ```
 - **错误响应**：
-  - `400 INVALID_PARAM`（`page` 或 `page_size` 非法）
+  - `400 INVALID_PARAM`（`stage` 不是 `all` 或五阶段枚举值，或 `page`/`page_size` 非法）
   - `405 METHOD_NOT_ALLOWED`（非 `GET`/`POST`；`Allow: GET, POST`）
   - `500 INTERNAL_ERROR`
 
