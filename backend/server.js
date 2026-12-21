@@ -85,9 +85,13 @@ function createServer(store) {
           if (req.method === 'GET') {
             const p = url.searchParams.get('page') ?? '1', s = url.searchParams.get('page_size') ?? '100';
             if (!/^[1-9]\d*$/.test(p) || !/^[1-9]\d*$/.test(s) || Number(s) > 200) throw new ApiError('INVALID_PARAM');
-            const page = Number(p), pageSize = Number(s); const all = await store.list();
-            all.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
-            return send(res, 200, { items: all.slice((page - 1) * pageSize, page * pageSize), total: all.length, page, page_size: pageSize });
+            const stage = url.searchParams.get('stage');
+            if (stage !== null && stage !== 'all' && !STAGES.has(stage)) throw new ApiError('INVALID_PARAM');
+            const page = Number(p), pageSize = Number(s);
+            const all = await store.list();
+            const filtered = stage === null || stage === 'all' ? all : all.filter(item => item.stage === stage);
+            filtered.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+            return send(res, 200, { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, page, page_size: pageSize });
           }
           if (req.method === 'POST') {
             const body = await parseBody(req), fields = validateFields(body, true), now = new Date().toISOString();
