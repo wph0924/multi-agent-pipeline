@@ -16,7 +16,7 @@ let base;
 let dataFile;
 
 test.before(async () => {
-  temp = await fs.mkdtemp(path.join(os.tmpdir(), 'task-004-'));
+  temp = await fs.mkdtemp(path.join(os.tmpdir(), 'task-013-'));
   dataFile = path.join(temp, 'projects.json');
   await initialize(dataFile);
   server = createServer(createStore(dataFile));
@@ -107,6 +107,42 @@ test('API rejects invalid title, stage, progress, JSON and missing projects with
   await expectError(await request('/api/v1/projects/missing', { method: 'DELETE' }), 404, 'PROJECT_NOT_FOUND');
 });
 
+test('stage filtering returns all stages, isolates each stage and handles empty and invalid filters', async () => {
+  const created = [];
+  for (const stage of stages) {
+    const response = await request('/api/v1/projects', { method: 'POST', headers: json({ title: `filter-${stage}`, stage }) });
+    assert.equal(response.status, 201);
+    created.push(await response.json());
+  }
+
+  for (const query of ['', '?stage=all']) {
+    const response = await request(`/api/v1/projects${query}`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.items.map(item => item.stage).sort(), [...stages].sort());
+    assert.equal(body.total, stages.length);
+    assert.equal(body.page, 1);
+    assert.equal(body.page_size, 100);
+  }
+
+  for (const stage of stages) {
+    const response = await request(`/api/v1/projects?stage=${stage}`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.total, 1);
+    assert.deepEqual(body.items.map(item => item.stage), [stage]);
+    assert.equal(body.page, 1);
+    assert.equal(body.page_size, 100);
+  }
+
+  let response = await request('/api/v1/projects?stage=review&page=2&page_size=1');
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { items: [], total: 1, page: 2, page_size: 1 });
+  await expectError(await request('/api/v1/projects?stage=IDEA'), 400, 'INVALID_PARAM');
+  await expectError(await request('/api/v1/projects?stage=unknown'), 400, 'INVALID_PARAM');
+  assert.equal(created.length, stages.length);
+});
+
 test('static root is served and traversal is rejected', async () => {
   const response = await request('/');
   assert.equal(response.status, 200);
@@ -141,6 +177,10 @@ test('frontend files satisfy syntax, board interaction and safe rendering contra
   const css = await fs.readFile(path.join(root, 'frontend/styles.css'), 'utf8');
   const positions = ['选题', '文案/分镜', '生成制作', '待确认', '可发布'].map(label => app.indexOf(`name:'${label}'`));
   assert.ok(positions.every(p => p >= 0)); assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.match(html, /<select id="stage-filter"[^>]*>[\s\S]*?<option value="all">全部阶段<\/option>/);
+  assert.match(app, /stages\.forEach\(s=>\{const o=document\.createElement\('option'\);o\.value=s\.id;o\.textContent=s\.name;filterInput\.append\(o\)\}\)/);
+  assert.match(app, /request\(`\/api\/v1\/projects\?stage=\$\{encodeURIComponent\(filterInput\.value\)\}&page=\$\{page\}&page_size=100`\)/);
+  assert.match(app, /filterInput\.addEventListener\('change',load\)/);
   for (const fragment of ['dragstart', "addEventListener('drop'", "addEventListener('click'", 'moveProject(', 'progressInput', 'notesInput', 'confirm(', 'deleteProject(', 'textContent', '正在加载项目', '还没有项目', 'showError(']) assert.ok(app.includes(fragment), `missing frontend contract: ${fragment}`);
   assert.match(html, /id="board"/);
   assert.match(css, /@media\(max-width:900px\)[\s\S]*?overflow-x:auto/);
