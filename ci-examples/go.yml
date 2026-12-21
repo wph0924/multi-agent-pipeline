@@ -1,0 +1,16 @@
+# 按你的技术栈把本文件内容复制替换 .github/workflows/ci.yml，命令改成项目真实命令
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.23' }
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build ./...

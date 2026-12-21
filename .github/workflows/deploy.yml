@@ -1,0 +1,22 @@
+name: Deploy
+# 合并到 main 后触发；production 环境需人工批准才真正部署（Settings -> Environments -> production -> Required reviewers）
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          echo "TODO: 换成你的构建命令，如 npm run build / docker build"
+      - name: Deploy to server
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          echo "TODO: 用上面的 Secrets 部署到你的服务器（个人版 Altare / 企业版 K8s）"
+          echo "密钥只从 Secrets 注入，禁止写进本文件或代码"
