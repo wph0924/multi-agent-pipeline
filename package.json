@@ -4,6 +4,6 @@
   "private": true,
   "scripts": {
     "start": "node backend/server.js",
-    "test": "node -e \"console.log('CI ok')\""
+    "test": "node --test"
   }
 }
