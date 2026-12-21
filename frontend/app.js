@@ -11,4 +11,3 @@
  document.querySelector('#new-project').addEventListener('click',()=>openEditor());document.querySelector('#close-dialog').addEventListener('click',()=>dialog.close());document.querySelector('#cancel-dialog').addEventListener('click',()=>dialog.close());progressInput.addEventListener('input',()=>progressValue.textContent=`${progressInput.value}%`);form.addEventListener('submit',e=>{e.preventDefault();const title=titleInput.value.trim();if(!title){state.textContent='请输入项目标题。';titleInput.focus();return}saveProject({title,stage:stageInput.value,progress:Number(progressInput.value),notes:notesInput.value.trim()},editingId)});load();
 })();
 
-
